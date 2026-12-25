@@ -1,8 +1,10 @@
+<img width="577" height="335" alt="image" src="https://github.com/user-attachments/assets/5ad5d74b-dd05-4a1c-ac66-84ae22d18347" />
+
+
 # 📡 VFODeck CW, RTTY & PSK31 Decoder
 
 🌐 **English** | [🇮🇹 Italiano](#-italiano)
 
-👉 **Live Web App:** [https://github.io](https://github.io)
 
 A lightweight, single-file, zero-latency **Multi-Mode Amateur Radio Decoder for CW (Morse), RTTY (45.45 Baud), and BPSK31 (31.25 Baud)** built entirely with vanilla HTML5, CSS3, and the Web Audio API. Designed as a clean, dedicated reading aid for shack transceivers and portable field operations (**POTA / SOTA**) on **Windows, Mac, Linux, Android, and iOS/iPadOS** with no installation or external libraries required.
 
@@ -50,7 +52,7 @@ Automatically highlights key QSO elements in the decoded log window as they arri
 
 ### 2. Try Online (Instant Live Demo)
 Launch the decoder directly in your browser without downloading anything:
-👉 **[https://github.io](https://github.io)**
+👉 **https://vfodeck.github.io/Multi-Mode-CW-RTTY-PSK31-Decoder/**
 
 ---
 
@@ -72,8 +74,6 @@ Released under the **MIT License** for the amateur radio community. Free to use,
 ---
 
 # 🇮🇹 Italiano
-
-👉 **Applicazione Web Live:** [https://github.io](https://github.io)
 
 Un **Decoder Multi-Modo per Radioamatori per CW (Morse), RTTY (45.45 Baud) e BPSK31 (31.25 Baud)** leggero, a singolo file e a latenza zero, sviluppato interamente in HTML5, CSS3 e Web Audio API. Progettato come supporto visivo pulito e immediato per la stazione radio o per le attivazioni portatili (**POTA / SOTA**) su **Windows, Mac, Linux, Android e iOS/iPadOS** senza alcuna installazione o libreria esterna.
 
@@ -121,7 +121,7 @@ Colora automaticamente gli elementi chiave del QSO nella finestra di decodifica 
 
 ### 2. Prova Online (Demo Immediata)
 Avvia il decoder direttamente dal browser senza scaricare nulla:
-👉 **[https://github.io](https://github.io)**
+👉 **https://vfodeck.github.io/Multi-Mode-CW-RTTY-PSK31-Decoder/**
 
 ---
 
