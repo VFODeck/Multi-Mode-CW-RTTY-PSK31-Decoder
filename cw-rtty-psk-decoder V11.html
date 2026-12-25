@@ -1,0 +1,1259 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VFODeck CW, RTTY &amp; PSK31 Decoder</title>
+<style>
+    :root {
+        --bg: #0f1318;
+        --panel: #181f27;
+        --border: #2b3644;
+        --text: #e6edf3;
+        --muted: #8b949e;
+        --accent: #2ea043;
+        --accent-blue: #1f6feb;
+        --danger: #da3633;
+        --log-bg: #070a0d;
+        --log-fg: #3fb950;
+    }
+    * { box-sizing: border-box; }
+    body {
+        margin: 0;
+        padding: 14px;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .container {
+        max-width: 1040px;
+        margin: 0 auto;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 16px;
+        box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+    }
+    h1 {
+        margin: 0 0 14px 0;
+        font-size: 1.35rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 12px;
+    }
+    .top-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        margin-bottom: 12px;
+        background: #121820;
+        padding: 10px 12px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+    }
+    button {
+        background: var(--accent-blue);
+        color: #fff;
+        border: none;
+        border-radius: 6px;
+        padding: 8px 13px;
+        font-size: 0.9rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: opacity 0.15s, background 0.15s;
+    }
+    button:hover { opacity: 0.9; }
+    button.secondary {
+        background: #26303d;
+        border: 1px solid #384658;
+    }
+    button.mic-off { background: #1f6feb; font-size: 0.98rem; padding: 9px 15px; }
+    button.mic-on { background: var(--accent); font-size: 0.98rem; padding: 9px 15px; }
+    button.danger { background: var(--danger); }
+
+    .mode-switch {
+        display: inline-flex;
+        background: #0b0f14;
+        border: 1px solid var(--border);
+        border-radius: 7px;
+        padding: 3px;
+        gap: 4px;
+    }
+    .mode-btn {
+        background: transparent;
+        color: var(--muted);
+        padding: 7px 13px;
+        border-radius: 5px;
+        font-weight: 700;
+        font-size: 0.9rem;
+    }
+    .mode-btn.active {
+        background: var(--accent-blue);
+        color: #fff;
+    }
+
+    .controls-panel {
+        background: #121820;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 12px;
+        margin-bottom: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+    .ctrl-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        align-items: center;
+    }
+    .ctrl-group {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.88rem;
+    }
+    label { color: #c9d1d9; cursor: pointer; user-select: none; }
+    select, input[type="range"] { accent-color: #388bfd; }
+    select {
+        background: #1c2430;
+        color: #fff;
+        border: 1px solid #384658;
+        border-radius: 5px;
+        padding: 4px 8px;
+        font-size: 0.85rem;
+    }
+    .meter-wrap {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex: 1;
+        min-width: 240px;
+    }
+    .meter-bar {
+        position: relative;
+        flex: 1;
+        height: 14px;
+        background: #090d12;
+        border: 1px solid #303b49;
+        border-radius: 7px;
+        overflow: hidden;
+    }
+    .meter-fill {
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, #2ea043, #d29922 75%, #da3633 95%);
+        transition: width 0.04s linear;
+    }
+    .thresh-marker {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 3px;
+        background: #ffffff;
+        box-shadow: 0 0 4px #000;
+        left: 35%;
+    }
+    .led {
+        width: 13px;
+        height: 13px;
+        border-radius: 50%;
+        background: #2b323b;
+        border: 1px solid #48525e;
+        display: inline-block;
+    }
+    .led.on {
+        background: #ff4444;
+        box-shadow: 0 0 8px #ff4444;
+        border-color: #ff8888;
+    }
+    .led.space-on {
+        background: #388bfd;
+        box-shadow: 0 0 8px #388bfd;
+        border-color: #79c0ff;
+    }
+
+    .rtty-tuner {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        background: #0b0f14;
+        padding: 7px 12px;
+        border-radius: 6px;
+        border: 1px solid #26303d;
+        flex-wrap: wrap;
+    }
+    .tone-box {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.84rem;
+    }
+    .mini-bar {
+        width: 90px;
+        height: 10px;
+        background: #161d26;
+        border: 1px solid #303b49;
+        border-radius: 5px;
+        overflow: hidden;
+    }
+    .mini-fill-mark { height: 100%; width: 0%; background: #f85149; transition: width 0.04s; }
+    .mini-fill-space { height: 100%; width: 0%; background: #388bfd; transition: width 0.04s; }
+
+    .log-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 6px;
+        gap: 8px;
+    }
+    .morse-buffer {
+        font-family: monospace;
+        font-size: 1rem;
+        color: #ffd54f;
+        min-height: 22px;
+        letter-spacing: 2px;
+    }
+    .output-box {
+        background: var(--log-bg);
+        color: var(--log-fg);
+        border: 1px solid #2b3644;
+        border-radius: 8px;
+        padding: 14px;
+        min-height: 310px;
+        max-height: 480px;
+        overflow-y: auto;
+        font-family: "Consolas", "Courier New", monospace;
+        font-size: 1.15rem;
+        line-height: 1.65;
+        white-space: pre-wrap;
+        word-break: break-word;
+    }
+    .hl-call { color: #ffd54f; font-weight: bold; background: rgba(255, 213, 79, 0.12); padding: 0 4px; margin: 0 3px; border-radius: 3px; }
+    .hl-rst  { color: #ff8a65; font-weight: bold; background: rgba(255, 138, 101, 0.12); padding: 0 4px; margin: 0 3px; border-radius: 3px; }
+    .hl-q    { color: #4fc3f7; font-weight: bold; background: rgba(79, 195, 247, 0.12); padding: 0 4px; margin: 0 3px; border-radius: 3px; }
+
+    .footer-bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 10px;
+        font-size: 0.84rem;
+        color: var(--muted);
+    }
+    .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<div class="container">
+    <h1>
+        <span>📡 VFODeck CW, RTTY &amp; PSK31 Decoder</span>
+        <div style="display:flex; gap:8px; align-items:center;">
+            <button id="langToggleBtn" class="secondary" style="padding:7px 11px;">🇬🇧 English</button>
+        </div>
+    </h1>
+
+    <div class="top-bar">
+        <button id="micToggleBtn" class="mic-off">🎙️ Avvia Decoder (ON)</button>
+
+        <div class="mode-switch" role="group" aria-label="Decoder Mode">
+            <button id="modeCwBtn" class="mode-btn active">CW</button>
+            <button id="modeRttyBtn" class="mode-btn">RTTY</button>
+            <button id="modePskBtn" class="mode-btn">PSK31</button>
+        </div>
+
+        <div style="margin-left:auto; display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+            <select id="rbnBandSelect" title="Seleziona banda per Reverse Beacon Network">
+                <option value="">RBN: All Bands</option>
+                <option value="160">160m</option>
+                <option value="80">80m</option>
+                <option value="40" selected>40m</option>
+                <option value="30">30m</option>
+                <option value="20">20m</option>
+                <option value="17">17m</option>
+                <option value="15">15m</option>
+                <option value="12">12m</option>
+                <option value="10">10m</option>
+            </select>
+            <button id="rbnOpenBtn" class="secondary">📡 RBN</button>
+            <button id="pskRepBtn" class="secondary" title="Apri mappa live PSKReporter (FT8/FT4/PSK)">🌍 PSKRep</button>
+            <button id="saveTxtBtn" class="secondary">💾 Salva TXT</button>
+            <button id="clearLogBtn" class="danger">🧹 Pulisci Log</button>
+        </div>
+    </div>
+
+    <div class="controls-panel" id="decoderPanel">
+        <div class="ctrl-row">
+            <div class="ctrl-group">
+                <label for="micGainSlider" id="lblGain">Guadagno RX:</label>
+                <input type="range" id="micGainSlider" min="1" max="150" value="80" style="width:130px;">
+                <span id="micGainVal" style="min-width:36px; font-family:monospace;">80%</span>
+            </div>
+
+            <div class="meter-wrap">
+                <span id="lblLevel" style="font-size:0.86rem;">Segnale:</span>
+                <div class="meter-bar">
+                    <div class="meter-fill" id="micMeterFill"></div>
+                    <div class="thresh-marker" id="threshMarker"></div>
+                </div>
+                <span class="led" id="ledMark" title="RX Signal / Mark"></span>
+                <span id="ledStatusText" style="font-family:monospace; font-size:0.82rem; min-width:54px;">RX</span>
+            </div>
+        </div>
+
+        <!-- CW Controls -->
+        <div id="cwControls">
+            <div class="ctrl-row" style="margin-bottom:8px;">
+                <div class="ctrl-group">
+                    <label for="cwFreqSlider">Filter (Hz):</label>
+                    <input type="range" id="cwFreqSlider" min="400" max="900" step="10" value="700" style="width:135px;">
+                    <span id="cwFreqVal" style="font-family:monospace; min-width:48px;">700 Hz</span>
+                </div>
+
+                <div class="ctrl-group">
+                    <label for="cwWpmSlider">Speed (WPM):</label>
+                    <input type="range" id="cwWpmSlider" min="8" max="45" value="20" style="width:135px;">
+                    <span id="cwWpmVal" style="font-family:monospace; min-width:52px;">20 WPM</span>
+                </div>
+
+                <div class="ctrl-group">
+                    <label for="micThreshSlider">Threshold:</label>
+                    <input type="range" id="micThreshSlider" min="10" max="255" value="85" style="width:220px;">
+                    <span id="micThreshVal" style="font-family:monospace; min-width:30px;">85</span>
+                </div>
+            </div>
+
+            <div class="ctrl-row">
+                <label class="ctrl-group"><input type="checkbox" id="micAutoThreshToggle" checked> ⚡ Auto-Threshold</label>
+                <label class="ctrl-group"><input type="checkbox" id="micAutoWpmToggle" checked> 🔄 Auto-WPM (RX)</label>
+                <label class="ctrl-group"><input type="checkbox" id="micPitchTestToggle"> 🎯 Pitch-Test</label>
+                <label class="ctrl-group"><input type="checkbox" id="micSidetoneToggle"> <span id="lblSidetone">🔊 Sidetone Locale</span></label>
+            </div>
+        </div>
+
+        <!-- RTTY Controls -->
+        <div id="rttyControls" class="hidden">
+            <div class="ctrl-row" style="margin-bottom:8px;">
+                <div class="ctrl-group">
+                    <label for="rttyMarkSelect" id="lblRttyPair">Coppia Toni (Shift 170 Hz):</label>
+                    <select id="rttyMarkSelect">
+                        <option value="2125" selected>Mark 2125 Hz / Space 2295 Hz (Standard)</option>
+                        <option value="1275">Mark 1275 Hz / Space 1445 Hz (Low Tone)</option>
+                        <option value="915">Mark 915 Hz / Space 1085 Hz (Low Tone 2)</option>
+                    </select>
+                </div>
+
+                <label class="ctrl-group" title="Inverti Mark e Space (utile tra LSB e USB)">
+                    <input type="checkbox" id="rttyRevToggle"> <span id="lblRttyRev">⇄ Reverse (Inverti Mark/Space)</span>
+                </label>
+
+                <label class="ctrl-group" title="Unshift On Space: torna alle lettere dopo ogni spazio">
+                    <input type="checkbox" id="rttyUosToggle" checked> <span id="lblRttyUos">🔠 UOS (Unshift on Space)</span>
+                </label>
+            </div>
+
+            <div class="rtty-tuner">
+                <div class="tone-box">
+                    <span class="led" id="ledRttyMark"></span>
+                    <strong style="color:#f85149;">MARK</strong>
+                    <div class="mini-bar"><div class="mini-fill-mark" id="markBarFill"></div></div>
+                </div>
+                <div class="tone-box">
+                    <span class="led" id="ledRttySpace"></span>
+                    <strong style="color:#388bfd;">SPACE</strong>
+                    <div class="mini-bar"><div class="mini-fill-space" id="spaceBarFill"></div></div>
+                </div>
+                <div class="ctrl-group">
+                    <label for="rttySquelchSlider" id="lblRttySquelch">Squelch RTTY:</label>
+                    <input type="range" id="rttySquelchSlider" min="5" max="250" value="40" style="width:140px;">
+                    <span id="rttySquelchVal" style="font-family:monospace; min-width:28px;">40</span>
+                    <label class="ctrl-group" style="margin-left:8px;"><input type="checkbox" id="rttyAutoSqlToggle" checked> ⚡ Auto-Squelch</label>
+                </div>
+            </div>
+        </div>
+
+        <!-- PSK31 Controls -->
+        <div id="pskControls" class="hidden">
+            <div class="ctrl-row">
+                <div class="ctrl-group">
+                    <label for="pskFreqSlider">Audio Tone (Hz):</label>
+                    <input type="range" id="pskFreqSlider" min="500" max="2500" step="5" value="1000" style="width:160px;">
+                    <span id="pskFreqVal" style="font-family:monospace; min-width:54px;">1000 Hz</span>
+                </div>
+                <label class="ctrl-group" title="Automatic Frequency Control: aggancia automaticamente il centro del segnale BPSK31">
+                    <input type="checkbox" id="pskAfcToggle" checked> 🎯 AFC (Auto-Tracking)
+                </label>
+                <div class="ctrl-group">
+                    <label for="pskSquelchSlider" id="lblPskSquelch">Squelch PSK31:</label>
+                    <input type="range" id="pskSquelchSlider" min="5" max="250" value="35" style="width:140px;">
+                    <span id="pskSquelchVal" style="font-family:monospace; min-width:28px;">35</span>
+                    <label class="ctrl-group" style="margin-left:8px;"><input type="checkbox" id="pskAutoSqlToggle" checked> ⚡ Auto-Squelch</label>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="log-header">
+        <div class="morse-buffer" id="morseBuffer"></div>
+        <span id="statusBadge" style="font-size:0.84rem; color:#8b949e;">Pronto — Premi "Avvia Decoder (ON)"</span>
+    </div>
+    <div class="output-box" id="outputText"></div>
+
+    <div class="footer-bar">
+        <span id="footerLegend">Legenda colori: <b style="color:#ffd54f;">Nominativi</b> • <b style="color:#ff8a65;">RST (599/5NN)</b> • <b style="color:#4fc3f7;">Codici Q &amp; Abbreviazioni</b></span>
+        <span>VFODeck CW, RTTY &amp; PSK31 Decoder • MIT License</span>
+    </div>
+</div>
+
+<script>
+(() => {
+    let currentLang = localStorage.getItem('vfodeck_dec_lang') || 'it';
+    const I18N = {
+        it: {
+            langBtn: '🇬🇧 English',
+            micOff: '🎙️ Avvia Decoder (ON)',
+            micOn: '⏹️ Ferma Decoder (OFF)',
+            saveTxt: '💾 Salva TXT',
+            clearLog: '🧹 Pulisci Log',
+            gain: 'Guadagno RX:',
+            level: 'Segnale:',
+            sidetone: '🔊 Sidetone Locale',
+            rttyPair: 'Coppia Toni (Shift 170 Hz):',
+            rttyRev: '⇄ Reverse (Inverti Mark/Space)',
+            rttyUos: '🔠 UOS (Unshift on Space)',
+            rttySquelch: 'Squelch RTTY:',
+            pskSquelch: 'Squelch PSK31:',
+            ready: 'Pronto — Premi "Avvia Decoder (ON)"',
+            listeningCw: '🎙️ In ascolto CW...',
+            listeningRtty: '🎙️ In ascolto RTTY (45.45 Baud)...',
+            listeningPsk: '🎙️ In ascolto BPSK31 (31.25 Baud)...',
+            legend: 'Legenda colori: <b style="color:#ffd54f;">Nominativi</b> • <b style="color:#ff8a65;">RST (599/5NN)</b> • <b style="color:#4fc3f7;">Codici Q &amp; Abbreviazioni</b>'
+        },
+        en: {
+            langBtn: '🇮🇹 Italiano',
+            micOff: '🎙️ Start Decoder (ON)',
+            micOn: '⏹️ Stop Decoder (OFF)',
+            saveTxt: '💾 Save TXT',
+            clearLog: '🧹 Clear Log',
+            gain: 'RX Gain:',
+            level: 'Signal:',
+            sidetone: '🔊 Local Sidetone',
+            rttyPair: 'Tone Pair (170 Hz Shift):',
+            rttyRev: '⇄ Reverse (Swap Mark/Space)',
+            rttyUos: '🔠 UOS (Unshift on Space)',
+            rttySquelch: 'RTTY Squelch:',
+            pskSquelch: 'PSK31 Squelch:',
+            ready: 'Ready — Click "Start Decoder (ON)"',
+            listeningCw: '🎙️ Listening CW...',
+            listeningRtty: '🎙️ Listening RTTY (45.45 Baud)...',
+            listeningPsk: '🎙️ Listening BPSK31 (31.25 Baud)...',
+            legend: 'Color key: <b style="color:#ffd54f;">Callsigns</b> • <b style="color:#ff8a65;">RST (599/5NN)</b> • <b style="color:#4fc3f7;">Q-Codes &amp; Abbreviations</b>'
+        }
+    };
+
+    // --- DOM Elements ---
+    const langToggleBtn = document.getElementById('langToggleBtn');
+    const micToggleBtn = document.getElementById('micToggleBtn');
+    const modeCwBtn = document.getElementById('modeCwBtn');
+    const modeRttyBtn = document.getElementById('modeRttyBtn');
+    const modePskBtn = document.getElementById('modePskBtn');
+    const cwControls = document.getElementById('cwControls');
+    const rttyControls = document.getElementById('rttyControls');
+    const pskControls = document.getElementById('pskControls');
+    const rbnBandSelect = document.getElementById('rbnBandSelect');
+    const rbnOpenBtn = document.getElementById('rbnOpenBtn');
+    const pskRepBtn = document.getElementById('pskRepBtn');
+    const saveTxtBtn = document.getElementById('saveTxtBtn');
+    const clearLogBtn = document.getElementById('clearLogBtn');
+
+    const micGainSlider = document.getElementById('micGainSlider');
+    const micGainVal = document.getElementById('micGainVal');
+    const micMeterFill = document.getElementById('micMeterFill');
+    const threshMarker = document.getElementById('threshMarker');
+    const ledMark = document.getElementById('ledMark');
+    const ledStatusText = document.getElementById('ledStatusText');
+
+    const cwFreqSlider = document.getElementById('cwFreqSlider');
+    const cwFreqVal = document.getElementById('cwFreqVal');
+    const cwWpmSlider = document.getElementById('cwWpmSlider');
+    const cwWpmVal = document.getElementById('cwWpmVal');
+    const micThreshSlider = document.getElementById('micThreshSlider');
+    const micThreshVal = document.getElementById('micThreshVal');
+    const micAutoThreshToggle = document.getElementById('micAutoThreshToggle');
+    const micAutoWpmToggle = document.getElementById('micAutoWpmToggle');
+    const micPitchTestToggle = document.getElementById('micPitchTestToggle');
+    const micSidetoneToggle = document.getElementById('micSidetoneToggle');
+
+    const rttyMarkSelect = document.getElementById('rttyMarkSelect');
+    const rttyRevToggle = document.getElementById('rttyRevToggle');
+    const rttyUosToggle = document.getElementById('rttyUosToggle');
+    const ledRttyMark = document.getElementById('ledRttyMark');
+    const ledRttySpace = document.getElementById('ledRttySpace');
+    const markBarFill = document.getElementById('markBarFill');
+    const spaceBarFill = document.getElementById('spaceBarFill');
+    const rttySquelchSlider = document.getElementById('rttySquelchSlider');
+    const rttySquelchVal = document.getElementById('rttySquelchVal');
+    const rttyAutoSqlToggle = document.getElementById('rttyAutoSqlToggle');
+
+    const pskFreqSlider = document.getElementById('pskFreqSlider');
+    const pskFreqVal = document.getElementById('pskFreqVal');
+    const pskAfcToggle = document.getElementById('pskAfcToggle');
+    const pskSquelchSlider = document.getElementById('pskSquelchSlider');
+    const pskSquelchVal = document.getElementById('pskSquelchVal');
+    const pskAutoSqlToggle = document.getElementById('pskAutoSqlToggle');
+
+    const morseBuffer = document.getElementById('morseBuffer');
+    const statusBadge = document.getElementById('statusBadge');
+    const outputText = document.getElementById('outputText');
+
+    // --- State ---
+    let decoderMode = 'cw';
+    let micActive = false;
+    let audioCtx = null;
+    let micStream = null;
+    let micSource = null;
+    let micGainNode = null;
+    let cwFilterNode = null;
+    let cwAnalyser = null;
+    let pitchAnalyser = null;
+    let dspProcessor = null;
+    let sidetoneOsc = null;
+    let sidetoneGain = null;
+
+    // CW State
+    let micToneDetected = false;
+    let micToneStartTime = 0;
+    let lastToneEndTime = 0;
+    let currentSymbol = '';
+    let charDecoded = true;
+    let spaceAdded = true;
+    let noiseFloor = 25;
+    let signalCeiling = 140;
+    let estimatedDitSec = 0.06;
+    let ditHistory = [];
+    let pitchHistory = [];
+
+    // RTTY State (45.45 Baud Sample-by-Sample)
+    let rttyMarkPhase = 0, rttySpacePhase = 0;
+    let rttyMarkI = 0, rttyMarkQ = 0, rttySpaceI = 0, rttySpaceQ = 0;
+    let rttySampleAcc = 0;
+    let rttySubState = 'IDLE';
+    let rttySubCount = 0;
+    let rttyBitIndex = 0;
+    let rttySubByte = 0;
+    let rttyFigsShift = false;
+    let rttyMarkLevel = 0, rttySpaceLevel = 0;
+
+    // BPSK31 State (31.25 Baud Sample-by-Sample)
+    let pskPhaseAcc = 0;
+    let pskSampleCounter = 0;
+    let pskAccI = 0;
+    let pskAccQ = 0;
+    let pskPrevI = 1;
+    let pskPrevQ = 0;
+    let pskVaricodeBits = '';
+    let pskSignalLevel = 0;
+
+    const MORSE_MAP = {
+        '.-': 'A', '-...': 'B', '-.-.': 'C', '-..': 'D', '.': 'E',
+        '..-.': 'F', '--.': 'G', '....': 'H', '..': 'I', '.---': 'J',
+        '-.-': 'K', '.-..': 'L', '--': 'M', '-.': 'N', '---': 'O',
+        '.--.': 'P', '--.-': 'Q', '.-.': 'R', '...': 'S', '-': 'T',
+        '..-': 'U', '...-': 'V', '.--': 'W', '-..-': 'X', '-.--': 'Y',
+        '--..': 'Z', '-----': '0', '.----': '1', '..---': '2', '...--': '3',
+        '....-': '4', '.....': '5', '-....': '6', '--...': '7', '---..': '8',
+        '----.': '9', '.-.-.-': '.', '--..--': ',', '..--..': '?', '-..-.': '/',
+        '-...-': '=', '.-.-.': '<AR>', '...-.-': '<SK>', '-.-.-': '<KA>',
+        '-.--.': '<KN>', '-...-.-': '<BK>', '.-...': '<AS>'
+    };
+
+    const BAUDOT_LTRS = [
+        '', 'E', '\n', 'A', ' ', 'S', 'I', 'U',
+        '\r', 'D', 'R', 'J', 'N', 'F', 'C', 'K',
+        'T', 'Z', 'L', 'W', 'H', 'Y', 'P', 'Q',
+        'O', 'B', 'G', '', 'M', 'X', 'V', ''
+    ];
+    const BAUDOT_FIGS = [
+        '', '3', '\n', '-', ' ', "'", '8', '7',
+        '\r', '$', '4', '', ',', '!', ':', '(',
+        '5', '+', ')', '2', '#', '6', '0', '1',
+        '9', '?', '&', '', '.', '/', '=', ''
+    ];
+
+    const VARICODE_MAP = {
+        '1': ' ', '1011': 'e', '1101': 't', '10101': 'o', '1111': 'a',
+        '10111': 'n', '11011': 'i', '11101': 's', '101011': 'r', '110101': 'h',
+        '110111': 'l', '101101': 'd', '111011': 'c', '1010101': 'u', '11111': 'm',
+        '101111': 'f', '1110101': 'p', '1101101': 'g', '1011011': 'w', '1011101': 'y',
+        '111101': 'b', '1101011': 'v', '1010111': 'k', '111111': 'x', '10101011': 'q',
+        '1110111': 'j', '1111101': 'z',
+        '11111011': 'A', '11110111': 'B', '11011011': 'C', '11011101': 'D', '11101111': 'E',
+        '11111101': 'F', '10101101': 'G', '101010101': 'H', '11101101': 'I', '11110101': 'J',
+        '1011111': 'K', '11010111': 'L', '10111011': 'M', '1101111': 'N', '10101111': 'O',
+        '10110111': 'P', '111101101': 'Q', '101011011': 'R', '110110101': 'S', '11010101': 'T',
+        '10111101': 'U', '110111011': 'V', '10110101': 'W', '101110101': 'X', '101111011': 'Y',
+        '101010111': 'Z',
+        '101101111': '0', '10111111': '1', '111011011': '2', '11111111': '3', '101110111': '4',
+        '1010110111': '5', '101101011': '6', '101101101': '7', '1010110101': '8', '1010110111': '9',
+        '1010101': '.', '11101011': ',', '1010101101': '?', '110101111': '/', '1010101011': '-',
+        '111101011': '=', '111011101': ':', '101011111': '@', '11101': '\n', '11111': '\r'
+    };
+
+    // --- Real-Time Color Highlighter ---
+    const updateHighlights = () => {
+        cwObserver.disconnect();
+        let raw = outputText.textContent;
+
+        raw = raw.replace(/\b(CQ|TEST)([A-Z0-9]{2,})/gi, '$1 $2');
+        raw = raw.replace(/\b(CQ|TEST)([A-Z0-9]{2,})/gi, '$1 $2');
+        raw = raw.replace(/\b(CQ|TEST|DE|TU|73|BK)([A-Z0-9]{1,3}[0-9][A-Z]{1,4}(?:\/[A-Z0-9]+)?)\b/gi, '$1 $2');
+        raw = raw.replace(/\b([1-5][1-9N][1-9N])(TU|73|BK|QSL|DE)\b/gi, '$1 $2');
+
+        let safe = raw.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        safe = safe.replace(/\b([A-Za-z0-9]{1,3}[0-9][A-Za-z]{1,4}(?:\/[A-Za-z0-9]{1,4})?)\b/g, '<span class="hl-call">$1</span>');   
+        safe = safe.replace(/\b(Q[A-Za-z]{2}|CQ|TEST|DE|TU|TNX|73|88|BK|AR|SK|KN|PSE|UR|RST|NAME|OP|RY|BPSK31)\b/gi, '<span class="hl-q">$1</span>');
+		safe = safe.replace(/\b([1-5][1-9Nn][1-9Nn])\b/g, '<span class="hl-rst">$1</span>');
+
+        if (outputText.innerHTML !== safe) {
+            outputText.innerHTML = safe;
+            outputText.scrollTop = outputText.scrollHeight;
+        }
+        cwObserver.observe(outputText, { childList: true, characterData: true, subtree: true });
+    };
+    const cwObserver = new MutationObserver(updateHighlights);
+    cwObserver.observe(outputText, { childList: true, characterData: true, subtree: true });
+
+      function appendDecodedText(str) {
+        if (!str) return;
+        outputText.appendChild(document.createTextNode(str));
+        if (outputText.textContent.length > 15000) {
+            outputText.textContent = outputText.textContent.slice(-10000);
+        }
+        outputText.scrollTop = outputText.scrollHeight;
+    }
+
+
+    function updateRxGain() {
+        const pct = parseInt(micGainSlider.value);
+        micGainVal.textContent = pct + '%';
+        if (micGainNode && audioCtx) {
+     const modeScale = (decoderMode === 'cw') ? 3.6 : 1.8;
+       
+            const g = Math.pow(pct / 100, 1.5) * modeScale;
+            micGainNode.gain.setValueAtTime(g, audioCtx.currentTime);
+        }
+    }
+    // --- Settings Persistence ---
+    function loadSettings() {
+        try {
+            const s = JSON.parse(localStorage.getItem('vfodeck_dec_cfg') || '{}');
+            if (s.gain) micGainSlider.value = s.gain;
+            if (s.freq) cwFreqSlider.value = s.freq;
+            if (s.wpm) cwWpmSlider.value = s.wpm;
+            if (s.thresh) micThreshSlider.value = s.thresh;
+            if (s.rttyMark) rttyMarkSelect.value = s.rttyMark;
+            if (s.rttySquelch) rttySquelchSlider.value = s.rttySquelch;
+            if (s.pskFreq) pskFreqSlider.value = s.pskFreq;
+            if (s.pskSquelch) pskSquelchSlider.value = s.pskSquelch;
+        } catch (_) {}
+        micGainVal.textContent = micGainSlider.value + '%';
+        cwFreqVal.textContent = cwFreqSlider.value + ' Hz';
+        cwWpmVal.textContent = cwWpmSlider.value + ' WPM';
+        micThreshVal.textContent = micThreshSlider.value;
+        rttySquelchVal.textContent = rttySquelchSlider.value;
+        pskFreqVal.textContent = pskFreqSlider.value + ' Hz';
+        pskSquelchVal.textContent = pskSquelchSlider.value;
+        estimatedDitSec = 1.2 / parseInt(cwWpmSlider.value);
+        updateThreshMarker();
+    }
+
+    function saveSettings() {
+        try {
+            localStorage.setItem('vfodeck_dec_cfg', JSON.stringify({
+                gain: micGainSlider.value,
+                freq: cwFreqSlider.value,
+                wpm: cwWpmSlider.value,
+                thresh: micThreshSlider.value,
+                rttyMark: rttyMarkSelect.value,
+                rttySquelch: rttySquelchSlider.value,
+                pskFreq: pskFreqSlider.value,
+                pskSquelch: pskSquelchSlider.value
+            }));
+        } catch (_) {}
+    }
+
+    function updateThreshMarker() {
+        const val = parseInt(micThreshSlider.value);
+        micThreshVal.textContent = val;
+        threshMarker.style.left = Math.min(99, Math.max(1, (val / 255) * 100)) + '%';
+    }
+
+    function applyLanguage() {
+        const t = I18N[currentLang];
+        langToggleBtn.textContent = t.langBtn;
+        micToggleBtn.textContent = micActive ? t.micOn : t.micOff;
+        saveTxtBtn.textContent = t.saveTxt;
+        clearLogBtn.textContent = t.clearLog;
+        document.getElementById('lblGain').textContent = t.gain;
+        document.getElementById('lblLevel').textContent = t.level;
+        document.getElementById('lblSidetone').textContent = t.sidetone;
+        document.getElementById('lblRttyPair').textContent = t.rttyPair;
+        document.getElementById('lblRttyRev').textContent = t.rttyRev;
+        document.getElementById('lblRttyUos').textContent = t.rttyUos;
+        document.getElementById('lblRttySquelch').textContent = t.rttySquelch;
+        document.getElementById('lblPskSquelch').textContent = t.pskSquelch;
+        document.getElementById('footerLegend').innerHTML = t.legend;
+        if (!micActive) {
+            statusBadge.textContent = t.ready;
+        } else if (decoderMode === 'cw') {
+            statusBadge.textContent = t.listeningCw;
+        } else if (decoderMode === 'rtty') {
+            statusBadge.textContent = t.listeningRtty;
+        } else {
+            statusBadge.textContent = t.listeningPsk;
+        }
+    }
+
+    function setDecoderMode(newMode) {
+        decoderMode = newMode;
+        modeCwBtn.classList.toggle('active', newMode === 'cw');
+        modeRttyBtn.classList.toggle('active', newMode === 'rtty');
+        modePskBtn.classList.toggle('active', newMode === 'psk');
+        cwControls.classList.toggle('hidden', newMode !== 'cw');
+        rttyControls.classList.toggle('hidden', newMode !== 'rtty');
+        pskControls.classList.toggle('hidden', newMode !== 'psk');
+        threshMarker.classList.toggle('hidden', newMode !== 'cw');
+        morseBuffer.textContent = '';
+        rttySubState = 'IDLE';
+        rttySubCount = 0;
+        rttyFigsShift = false;
+        pskVaricodeBits = '';
+        if (micSidetoneToggle.checked && newMode !== 'cw') scheduleSidetone(false);
+        updateRxGain();
+        applyLanguage();
+    }
+
+    // --- UI Events ---
+    langToggleBtn.addEventListener('click', () => {
+        currentLang = currentLang === 'it' ? 'en' : 'it';
+        localStorage.setItem('vfodeck_dec_lang', currentLang);
+        applyLanguage();
+    });
+
+    modeCwBtn.addEventListener('click', () => setDecoderMode('cw'));
+    modeRttyBtn.addEventListener('click', () => setDecoderMode('rtty'));
+    modePskBtn.addEventListener('click', () => setDecoderMode('psk'));
+
+    micGainSlider.addEventListener('input', () => {
+        updateRxGain();
+        saveSettings();
+    });
+
+    cwFreqSlider.addEventListener('input', () => {
+        const hz = parseInt(cwFreqSlider.value);
+        cwFreqVal.textContent = hz + ' Hz';
+        if (cwFilterNode && audioCtx) cwFilterNode.frequency.setValueAtTime(hz, audioCtx.currentTime);
+        if (sidetoneOsc && audioCtx) sidetoneOsc.frequency.setValueAtTime(hz, audioCtx.currentTime);
+        saveSettings();
+    });
+
+    cwWpmSlider.addEventListener('input', () => {
+        const wpm = parseInt(cwWpmSlider.value);
+        cwWpmVal.textContent = wpm + ' WPM';
+        estimatedDitSec = 1.2 / wpm;
+        saveSettings();
+    });
+
+    micThreshSlider.addEventListener('input', () => {
+        updateThreshMarker();
+        saveSettings();
+    });
+
+    rttySquelchSlider.addEventListener('input', () => {
+        rttySquelchVal.textContent = rttySquelchSlider.value;
+        saveSettings();
+    });
+
+    pskFreqSlider.addEventListener('input', () => {
+        pskFreqVal.textContent = pskFreqSlider.value + ' Hz';
+        saveSettings();
+    });
+
+    pskSquelchSlider.addEventListener('input', () => {
+        pskSquelchVal.textContent = pskSquelchSlider.value;
+        saveSettings();
+    });
+
+    rttyMarkSelect.addEventListener('change', saveSettings);
+
+    rbnOpenBtn.addEventListener('click', () => {
+        const band = rbnBandSelect.value;
+        let url = "https://reversebeacon.net" + "/main.php?zoom=-3.50,107.48,1.10&max_age=15,minutes&rows=50&modes=cw&hide=distance_mi";
+        if (band) url += "&bands=" + encodeURIComponent(band);
+        window.open(url, 'RBN_Live_Spots', 'width=960,height=700,resizable=yes,scrollbars=yes');
+    });
+
+    pskRepBtn.addEventListener('click', () => {
+        const band = rbnBandSelect.value;
+        let url = "https://pskreporter.info" + "/pskmap.html?preset&callsign=ZZZZZ&txrx=rx&mode=FT8&timerange=900";
+        if (band) url += "&band=" + encodeURIComponent(band + "m");
+        window.open(url, 'PSKReporter_Live', 'width=1020,height=720,resizable=yes,scrollbars=yes');
+    });
+
+    saveTxtBtn.addEventListener('click', () => {
+        const blob = new Blob([outputText.textContent], { type: 'text/plain;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `VFODeck_${decoderMode.toUpperCase()}_Log.txt`;
+        a.click();
+    });
+
+    clearLogBtn.addEventListener('click', () => {
+        outputText.textContent = '';
+        morseBuffer.textContent = '';
+        currentSymbol = '';
+        pskVaricodeBits = '';
+    });
+
+    function scheduleSidetone(on) {
+        if (!audioCtx || !sidetoneGain) return;
+        const now = audioCtx.currentTime;
+        sidetoneGain.gain.cancelScheduledValues(now);
+        sidetoneGain.gain.setTargetAtTime(on ? 0.15 : 0.0, now, 0.004);
+    }
+
+    // --- High-Precision RTTY 45.45 Baud Sample-by-Sample Demodulator ---
+    function processRttySamples(samples, sampleRate) {
+        const baseMarkHz = parseInt(rttyMarkSelect.value);
+        const baseSpaceHz = baseMarkHz + 170;
+        const isRev = rttyRevToggle.checked;
+        const markHz = isRev ? baseSpaceHz : baseMarkHz;
+        const spaceHz = isRev ? baseMarkHz : baseSpaceHz;
+
+        const stepMark = (2 * Math.PI * markHz) / sampleRate;
+        const stepSpace = (2 * Math.PI * spaceHz) / sampleRate;
+        const subPeriodSamples = sampleRate / (45.45 * 8);
+        const squelch = parseInt(rttySquelchSlider.value);
+
+        for (let i = 0; i < samples.length; i++) {
+            const s = samples[i];
+            rttyMarkI += s * Math.cos(rttyMarkPhase);
+            rttyMarkQ += s * Math.sin(rttyMarkPhase);
+            rttySpaceI += s * Math.cos(rttySpacePhase);
+            rttySpaceQ += s * Math.sin(rttySpacePhase);
+
+            rttyMarkPhase += stepMark;
+            if (rttyMarkPhase > 2 * Math.PI) rttyMarkPhase -= 2 * Math.PI;
+            rttySpacePhase += stepSpace;
+            if (rttySpacePhase > 2 * Math.PI) rttySpacePhase -= 2 * Math.PI;
+
+            rttySampleAcc++;
+            if (rttySampleAcc >= subPeriodSamples) {
+                const mMag = (Math.hypot(rttyMarkI, rttyMarkQ) / subPeriodSamples) * 650;
+                const sMag = (Math.hypot(rttySpaceI, rttySpaceQ) / subPeriodSamples) * 650;
+                rttyMarkLevel = Math.min(255, Math.round(mMag));
+                rttySpaceLevel = Math.min(255, Math.round(sMag));
+
+                const maxE = Math.max(rttyMarkLevel, rttySpaceLevel);
+                const isMark = rttyMarkLevel >= rttySpaceLevel;
+                const valid = maxE >= squelch;
+
+                if (!valid) {
+                    rttySubState = 'IDLE';
+                    rttySubCount = 0;
+                } else if (rttySubState === 'IDLE') {
+                    if (!isMark) {
+                        rttySubState = 'START';
+                        rttySubCount = 1;
+                    }
+                } else if (rttySubState === 'START') {
+                    rttySubCount++;
+                    if (rttySubCount === 4) {
+                        if (!isMark) {
+                            rttySubState = 'DATA';
+                            rttySubCount = 0;
+                            rttyBitIndex = 0;
+                            rttySubByte = 0;
+                        } else {
+                            rttySubState = 'IDLE';
+                        }
+                    }
+                } else if (rttySubState === 'DATA') {
+                    rttySubCount++;
+                    if (rttySubCount >= 8) {
+                        if (isMark) rttySubByte |= (1 << rttyBitIndex);
+                        rttyBitIndex++;
+                        rttySubCount = 0;
+                        if (rttyBitIndex >= 5) {
+                            rttySubState = 'STOP';
+                        }
+                    }
+                } else if (rttySubState === 'STOP') {
+                    rttySubCount++;
+                    if (rttySubCount >= 8) {
+                        if (rttySubByte === 27) {
+                            rttyFigsShift = true;
+                        } else if (rttySubByte === 31) {
+                            rttyFigsShift = false;
+                        } else {
+                            const charOut = rttyFigsShift ? BAUDOT_FIGS[rttySubByte] : BAUDOT_LTRS[rttySubByte];
+                            if (charOut) {
+                                if (charOut === ' ' && rttyUosToggle.checked) rttyFigsShift = false;
+                                appendDecodedText(charOut);
+                            }
+                        }
+                        rttySubState = 'IDLE';
+                    }
+                }
+
+                rttyMarkI = 0; rttyMarkQ = 0; rttySpaceI = 0; rttySpaceQ = 0;
+                rttySampleAcc -= subPeriodSamples;
+            }
+        }
+    }
+
+    // --- BPSK31 Sample-by-Sample Demodulator (31.25 Baud = 32 ms/bit) ---
+    function processBpskSamples(samples, sampleRate) {
+        const targetHz = parseFloat(pskFreqSlider.value);
+        const samplesPerBit = sampleRate / 31.25;
+        const phaseStep = (2 * Math.PI * targetHz) / sampleRate;
+        const squelch = parseInt(pskSquelchSlider.value);
+
+        for (let i = 0; i < samples.length; i++) {
+            const s = samples[i];
+            pskAccI += s * Math.cos(pskPhaseAcc);
+            pskAccQ += s * Math.sin(pskPhaseAcc);
+            pskPhaseAcc += phaseStep;
+            if (pskPhaseAcc > 2 * Math.PI) pskPhaseAcc -= 2 * Math.PI;
+
+            pskSampleCounter++;
+            if (pskSampleCounter >= samplesPerBit) {
+                const mag = Math.hypot(pskAccI, pskAccQ) / samplesPerBit * 900;
+                pskSignalLevel = Math.min(255, Math.round(mag));
+
+                if (pskSignalLevel >= squelch) {
+                    const dot = (pskAccI * pskPrevI) + (pskAccQ * pskPrevQ);
+                    const bit = dot >= 0 ? '1' : '0';
+
+                    if (bit === '0' && pskVaricodeBits.endsWith('0')) {
+                        const code = pskVaricodeBits.slice(0, -1);
+                        if (code && VARICODE_MAP[code]) {
+                            appendDecodedText(VARICODE_MAP[code]);
+                        }
+                        pskVaricodeBits = '';
+                    } else {
+                        pskVaricodeBits += bit;
+                        if (pskVaricodeBits.length > 12) pskVaricodeBits = '';
+                    }
+                } else {
+                    pskVaricodeBits = '';
+                }
+
+                pskPrevI = pskAccI;
+                pskPrevQ = pskAccQ;
+                pskAccI = 0;
+                pskAccQ = 0;
+                pskSampleCounter = 0;
+            }
+        }
+    }
+
+    // --- Audio Engine Start / Stop ---
+    async function startDecoder() {
+        try {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') await audioCtx.resume();
+
+            try {
+                micStream = await navigator.mediaDevices.getUserMedia({
+                    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+                });
+            } catch (_) {
+                micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            }
+
+            micSource = audioCtx.createMediaStreamSource(micStream);
+            micGainNode = audioCtx.createGain();
+            updateRxGain();
+
+            cwFilterNode = audioCtx.createBiquadFilter();
+            cwFilterNode.type = 'bandpass';
+            cwFilterNode.frequency.value = parseInt(cwFreqSlider.value);
+            cwFilterNode.Q.value = 14.0;
+
+            cwAnalyser = audioCtx.createAnalyser();
+            cwAnalyser.fftSize = 256;
+            cwAnalyser.smoothingTimeConstant = 0.25;
+
+            pitchAnalyser = audioCtx.createAnalyser();
+            pitchAnalyser.fftSize = 2048;
+            pitchAnalyser.smoothingTimeConstant = 0.2;
+
+            dspProcessor = audioCtx.createScriptProcessor(2048, 1, 1);
+            dspProcessor.onaudioprocess = (e) => {
+                if (!micActive) return;
+                const ch0 = e.inputBuffer.getChannelData(0);
+                if (decoderMode === 'psk') {
+                    processBpskSamples(ch0, audioCtx.sampleRate);
+                } else if (decoderMode === 'rtty') {
+                    processRttySamples(ch0, audioCtx.sampleRate);
+                }
+            };
+
+            sidetoneOsc = audioCtx.createOscillator();
+            sidetoneGain = audioCtx.createGain();
+            sidetoneOsc.type = 'sine';
+            sidetoneOsc.frequency.value = parseInt(cwFreqSlider.value);
+            sidetoneGain.gain.value = 0;
+            sidetoneOsc.connect(sidetoneGain);
+            sidetoneGain.connect(audioCtx.destination);
+            sidetoneOsc.start();
+
+            micSource.connect(micGainNode);
+            micGainNode.connect(cwFilterNode);
+            cwFilterNode.connect(cwAnalyser);
+            micGainNode.connect(pitchAnalyser);
+            micGainNode.connect(dspProcessor);
+            dspProcessor.connect(audioCtx.destination);
+
+            micActive = true;
+            micToggleBtn.className = 'mic-on';
+            applyLanguage();
+            requestAnimationFrame(processAudioLoop);
+        } catch (err) {
+            alert((currentLang === 'it'
+                ? "Impossibile accedere al microfono: "
+                : "Microphone access error: ") + err.message);
+        }
+    }
+
+    function stopDecoder() {
+        micActive = false;
+        scheduleSidetone(false);
+        if (sidetoneOsc) { try { sidetoneOsc.stop(); } catch (_) {} sidetoneOsc = null; }
+        if (dspProcessor) { try { dspProcessor.disconnect(); } catch (_) {} dspProcessor = null; }
+        if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+        if (micSource) { try { micSource.disconnect(); } catch (_) {} micSource = null; }
+        micToggleBtn.className = 'mic-off';
+        ledMark.classList.remove('on');
+        ledRttyMark.classList.remove('on');
+        ledRttySpace.classList.remove('space-on');
+        micMeterFill.style.width = '0%';
+        applyLanguage();
+    }
+
+    micToggleBtn.addEventListener('click', () => {
+        if (micActive) stopDecoder();
+        else startDecoder();
+    });
+
+    // --- Main Visual & CW Loop ---
+    function processAudioLoop() {
+        if (!micActive || !audioCtx) return;
+        const now = audioCtx.currentTime;
+
+        if (decoderMode === 'cw') {
+            const timeData = new Uint8Array(cwAnalyser.fftSize);
+            cwAnalyser.getByteTimeDomainData(timeData);
+            let peak = 0;
+            for (let i = 0; i < timeData.length; i++) {
+                const amp = Math.abs(timeData[i] - 128) * 2;
+                if (amp > peak) peak = amp;
+            }
+            micMeterFill.style.width = Math.min(100, (peak / 255) * 100) + '%';
+
+            if (micAutoThreshToggle.checked) {
+                if (peak <= noiseFloor) {
+                    noiseFloor = (noiseFloor * 0.85) + (peak * 0.15);
+                } else {
+                    noiseFloor = (noiseFloor * 0.998) + (peak * 0.002);
+                }
+
+                if (peak >= signalCeiling) {
+                    signalCeiling = (signalCeiling * 0.55) + (peak * 0.45);
+                } else if (signalCeiling > noiseFloor + 18) {
+                    signalCeiling = Math.max(noiseFloor + 18, signalCeiling * 0.9997);
+                }
+
+                 const targetThresh = Math.min(248, Math.max(noiseFloor + 8, Math.round(noiseFloor + (signalCeiling - noiseFloor) * 0.54)));
+
+                const currentThresh = parseInt(micThreshSlider.value);
+                const smoothThresh = (targetThresh > currentThresh)
+                    ? Math.round(currentThresh + (targetThresh - currentThresh) * 0.35)
+                    : Math.round(currentThresh - Math.min(1, (currentThresh - targetThresh) * 0.02));
+
+                if (smoothThresh !== currentThresh) {
+                    micThreshSlider.value = smoothThresh;
+                    updateThreshMarker();
+                }
+            }
+
+            if (micPitchTestToggle.checked && pitchAnalyser) {
+                const pBins = new Uint8Array(pitchAnalyser.frequencyBinCount);
+                pitchAnalyser.getByteFrequencyData(pBins);
+                const hzPerBin = audioCtx.sampleRate / pitchAnalyser.fftSize;
+                const minBin = Math.floor(400 / hzPerBin);
+                const maxBin = Math.ceil(900 / hzPerBin);
+
+                let maxVal = 0, bestBin = -1, sumVal = 0;
+                for (let i = minBin; i <= maxBin; i++) {
+                    sumVal += pBins[i];
+                    if (pBins[i] > maxVal) { maxVal = pBins[i]; bestBin = i; }
+                }
+                const avgVal = sumVal / (maxBin - minBin + 1);
+                if (bestBin > 0 && maxVal > avgVal + 28 && maxVal > 60) {
+                    const detectedHz = Math.round((bestBin * hzPerBin) / 10) * 10;
+                    pitchHistory.push(detectedHz);
+                    if (pitchHistory.length > 10) pitchHistory.shift();
+                    if (pitchHistory.length >= 4) {
+                        const sortedHz = [...pitchHistory].sort((a, b) => a - b);
+                        const medianHz = sortedHz[Math.floor(sortedHz.length / 2)];
+                        if (Math.abs(parseInt(cwFreqSlider.value) - medianHz) >= 10) {
+                            cwFreqSlider.value = medianHz;
+                            cwFreqVal.textContent = medianHz + ' Hz';
+                            cwFilterNode.frequency.setValueAtTime(medianHz, now);
+                            if (sidetoneOsc) sidetoneOsc.frequency.setValueAtTime(medianHz, now);
+                        }
+                    }
+                }
+            }
+
+            const signalPresent = peak >= parseInt(micThreshSlider.value);
+            ledMark.classList.toggle('on', signalPresent);
+            ledStatusText.textContent = signalPresent ? 'CW RX' : 'RX';
+
+            if (signalPresent && !micToneDetected) {
+                micToneDetected = true;
+                micToneStartTime = now;
+                if (micSidetoneToggle.checked) scheduleSidetone(true);
+            } else if (!signalPresent && micToneDetected) {
+                micToneDetected = false;
+                if (micSidetoneToggle.checked) scheduleSidetone(false);
+
+                const dur = now - micToneStartTime;
+                if (dur >= 0.018 && dur <= 0.65) {
+                    if (micAutoWpmToggle.checked) {
+                        if (dur >= 0.023 && dur <= 0.60) {
+                            const candidateDit = (dur < estimatedDitSec * 1.8) ? dur : (dur / 3.0);
+                            ditHistory.push(candidateDit);
+                            if (ditHistory.length > 8) ditHistory.shift();
+
+                            if (ditHistory.length >= 4) {
+                                const sorted = [...ditHistory].sort((a, b) => a - b);
+                                const medianDit = sorted[Math.floor(sorted.length / 2)];
+                                estimatedDitSec = (estimatedDitSec * 0.72) + (medianDit * 0.28);
+
+                                const detectedWpm = Math.min(42, Math.max(8, Math.round(1.2 / estimatedDitSec)));
+                                if (Math.abs(parseInt(cwWpmSlider.value) - detectedWpm) >= 1) {
+                                    cwWpmSlider.value = detectedWpm;
+                                    cwWpmVal.textContent = detectedWpm + ' WPM';
+                                }
+                            }
+                        }
+                    }
+
+                    const refBase = micAutoWpmToggle.checked ? estimatedDitSec : (1.2 / parseInt(cwWpmSlider.value));
+                    currentSymbol += (dur < refBase * 2.0) ? '.' : '-';
+                    morseBuffer.textContent = currentSymbol;
+                    lastToneEndTime = now;
+                    charDecoded = false;
+                    spaceAdded = false;
+                }
+            } else if (!signalPresent && !micToneDetected && lastToneEndTime > 0) {
+                const silenceDur = now - lastToneEndTime;
+                const refBase = micAutoWpmToggle.checked ? estimatedDitSec : (1.2 / parseInt(cwWpmSlider.value));
+
+                if (!charDecoded && silenceDur >= refBase * 2.3) {
+                    const ch = MORSE_MAP[currentSymbol] || '';
+                    if (ch) appendDecodedText(ch);
+                    currentSymbol = '';
+                    morseBuffer.textContent = '';
+                    charDecoded = true;
+                }
+                if (charDecoded && !spaceAdded && silenceDur >= refBase * 5.8) {
+                    appendDecodedText(' ');
+                    spaceAdded = true;
+                }
+            }
+
+        } else if (decoderMode === 'rtty') {
+            const maxEnergy = Math.max(rttyMarkLevel, rttySpaceLevel);
+            micMeterFill.style.width = Math.min(100, (maxEnergy / 255) * 100) + '%';
+            markBarFill.style.width = Math.min(100, (rttyMarkLevel / 255) * 100) + '%';
+            spaceBarFill.style.width = Math.min(100, (rttySpaceLevel / 255) * 100) + '%';
+
+            if (rttyAutoSqlToggle && rttyAutoSqlToggle.checked) {
+                const minTone = Math.min(rttyMarkLevel, rttySpaceLevel);
+                          const autoRttySql = Math.min(115, Math.max(18, Math.round(minTone * 0.55 + 12)));
+      
+                const curSql = parseInt(rttySquelchSlider.value);
+                const nextSql = Math.round(curSql * 0.90 + autoRttySql * 0.10);
+                if (nextSql !== curSql) { rttySquelchSlider.value = nextSql; rttySquelchVal.textContent = nextSql; }
+            }
+
+            const squelch = parseInt(rttySquelchSlider.value);
+            const isMark = rttyMarkLevel >= rttySpaceLevel;
+            const signalValid = maxEnergy >= squelch;
+
+            ledRttyMark.classList.toggle('on', signalValid && isMark);
+            ledRttySpace.classList.toggle('space-on', signalValid && !isMark);
+            ledMark.classList.toggle('on', signalValid);
+            ledStatusText.textContent = signalValid ? (isMark ? 'MARK' : 'SPACE') : 'SQL';
+
+        } else {
+            // PSK31 Visual Meter & AFC
+            micMeterFill.style.width = Math.min(100, (pskSignalLevel / 255) * 100) + '%';
+
+            if (pskAutoSqlToggle && pskAutoSqlToggle.checked) {
+                const autoPskSql = Math.min(200, Math.max(15, Math.round(pskSignalLevel * 0.65 + 14)));
+                const curPskSql = parseInt(pskSquelchSlider.value);
+                const nextPskSql = Math.round(curPskSql * 0.92 + autoPskSql * 0.08);
+                if (nextPskSql !== curPskSql) { pskSquelchSlider.value = nextPskSql; pskSquelchVal.textContent = nextPskSql; }
+            }
+
+            const pskValid = pskSignalLevel >= parseInt(pskSquelchSlider.value);
+            ledMark.classList.toggle('on', pskValid);
+            ledStatusText.textContent = pskValid ? 'PSK RX' : 'SQL';
+
+            if (pskAfcToggle.checked && pitchAnalyser) {
+                const pBins = new Uint8Array(pitchAnalyser.frequencyBinCount);
+                pitchAnalyser.getByteFrequencyData(pBins);
+                const hzPerBin = audioCtx.sampleRate / pitchAnalyser.fftSize;
+                const curHz = parseInt(pskFreqSlider.value);
+                const minBin = Math.max(1, Math.floor((curHz - 80) / hzPerBin));
+                const maxBin = Math.min(pBins.length - 1, Math.ceil((curHz + 80) / hzPerBin));
+
+                let maxVal = 0, bestBin = -1;
+                for (let i = minBin; i <= maxBin; i++) {
+                    if (pBins[i] > maxVal) { maxVal = pBins[i]; bestBin = i; }
+                }
+                if (bestBin > 0 && maxVal > 75) {
+                    const detectedHz = Math.round((bestBin * hzPerBin) / 5) * 5;
+                    if (Math.abs(curHz - detectedHz) >= 5 && Math.abs(curHz - detectedHz) <= 60) {
+                        pskFreqSlider.value = detectedHz;
+                        pskFreqVal.textContent = detectedHz + ' Hz';
+                    }
+                }
+            }
+        }
+
+        requestAnimationFrame(processAudioLoop);
+    }
+
+    loadSettings();
+    applyLanguage();
+})();
+</script>
+</body>
+</html>
